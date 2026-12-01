@@ -9,3 +9,11 @@ export const SocketConnectError = {
   // The thread belongs to another user: drop the stored thread.
   AUTHORIZATION_FAILED: 'authorization failed'
 } as const;
+
+const THREAD_RESUME_CONNECT_ERRORS = new Set<string>([
+  SocketConnectError.THREAD_NOT_FOUND,
+  SocketConnectError.AUTHORIZATION_FAILED
+]);
+
+export const isThreadResumeConnectError = (error: unknown) =>
+  error instanceof Error && THREAD_RESUME_CONNECT_ERRORS.has(error.message);

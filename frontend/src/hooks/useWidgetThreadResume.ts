@@ -2,18 +2,18 @@ import getRouterBasename from '@/lib/router';
 import {
   clearStoredWidgetThread,
   isNewWidgetThreadRequested,
-  isResumeRejection,
   readStoredWidgetThread,
+  resetRejectedWidgetThread,
   storeWidgetThread
 } from '@/lib/widgetThread';
 import { useEffect, useRef, useState } from 'react';
-import { useRecoilState, useRecoilValue, useSetRecoilState } from 'recoil';
+import { useRecoilValue, useSetRecoilState } from 'recoil';
 
 import {
   currentThreadIdState,
   resumeThreadErrorState,
   threadIdToResumeState,
-  useChatSession,
+  useChatInteract,
   useConfig
 } from '@chainlit/react-client';
 
@@ -25,8 +25,8 @@ import {
  */
 export const useWidgetThreadResume = (): boolean => {
   const { config } = useConfig();
-  const { session } = useChatSession();
-  const [idToResume, setIdToResume] = useRecoilState(threadIdToResumeState);
+  const { clear } = useChatInteract();
+  const setIdToResume = useSetRecoilState(threadIdToResumeState);
   const currentThreadId = useRecoilValue(currentThreadIdState);
   const setResumeThreadError = useSetRecoilState(resumeThreadErrorState);
   const resumeThreadError = useRecoilValue(resumeThreadErrorState);
@@ -64,27 +64,14 @@ export const useWidgetThreadResume = (): boolean => {
     previousThreadId.current = currentThreadId;
   }, [enabled, ready, currentThreadId, basename]);
 
-  // A thread that no longer exists or belongs to another identity: forget it
-  // and connect once more without a thread. Network errors keep the entry.
-  useEffect(() => {
-    const socket = session?.socket;
-    if (!enabled || !socket || !idToResume) return;
-    const onConnectError = (error: unknown) => {
-      if (!isResumeRejection(error)) return;
-      clearStoredWidgetThread(basename);
-      setIdToResume(undefined);
-    };
-    socket.on('connect_error', onConnectError);
-    return () => {
-      socket.off('connect_error', onConnectError);
-    };
-  }, [enabled, session, idToResume, basename, setIdToResume]);
-
+  // A thread that no longer exists or belongs to another identity is stale
+  // widget state. Reset the rejected session; App will then connect again
+  // without a resume id and transparently start a new conversation.
   useEffect(() => {
     if (!enabled || !resumeThreadError) return;
-    clearStoredWidgetThread(basename);
     setResumeThreadError(undefined);
-  }, [enabled, resumeThreadError, basename, setResumeThreadError]);
+    resetRejectedWidgetThread(basename, clear);
+  }, [enabled, resumeThreadError, basename, setResumeThreadError, clear]);
 
   return ready;
 };

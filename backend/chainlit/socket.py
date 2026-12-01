@@ -5,6 +5,7 @@ from itertools import islice
 from typing import Any, Dict, Literal, Optional, Tuple, TypedDict, Union
 from urllib.parse import unquote
 
+from socketio.exceptions import ConnectionRefusedError as SocketIOConnectionRefusedError
 from typing_extensions import TypeAlias
 
 import chainlit.modes
@@ -139,11 +140,11 @@ def load_user_env(user_env):
     # Check user env
     if config.project.user_env:
         if not user_env_dict:
-            raise ConnectionRefusedError("Missing user environment variables")
+            raise SocketIOConnectionRefusedError("Missing user environment variables")
         # Check if requested user environment variables are provided
         for key in config.project.user_env:
             if key not in user_env_dict:
-                raise ConnectionRefusedError(
+                raise SocketIOConnectionRefusedError(
                     "Missing user environment variable: " + key
                 )
     return user_env_dict
@@ -158,7 +159,7 @@ def load_chat_parameters(chat_parameters: str | None) -> dict[str, str]:
         isinstance(key, str) and isinstance(value, str)
         for key, value in parsed.items()
     ):
-        raise ConnectionRefusedError("Invalid chat parameters")
+        raise SocketIOConnectionRefusedError("Invalid chat parameters")
 
     return {
         key: value[:MAX_CHAT_PARAMETER_VALUE_LENGTH]
@@ -223,23 +224,29 @@ async def connect(sid: str, environ: WSGIEnvironment, auth: WebSocketSessionAuth
 
         if not user:
             logger.error("Authentication failed in websocket connect.")
-            raise ConnectionRefusedError(SocketConnectError.AUTHENTICATION_FAILED)
+            raise SocketIOConnectionRefusedError(
+                SocketConnectError.AUTHENTICATION_FAILED
+            )
 
         if thread_id:
             data_layer = get_data_layer()
             if not data_layer:
                 logger.error("Data layer is not initialized.")
-                raise ConnectionRefusedError("data layer not initialized")
+                raise SocketIOConnectionRefusedError("data layer not initialized")
 
             try:
                 author = await data_layer.get_thread_author(thread_id)
             except Exception as e:
                 logger.exception("Problem resuming thread: thread_id=%s", thread_id)
-                raise ConnectionRefusedError(SocketConnectError.THREAD_NOT_FOUND)
+                raise SocketIOConnectionRefusedError(
+                    SocketConnectError.THREAD_NOT_FOUND
+                )
 
             if not (author == user.identifier):
                 logger.error("Authorization for the thread failed.")
-                raise ConnectionRefusedError(SocketConnectError.AUTHORIZATION_FAILED)
+                raise SocketIOConnectionRefusedError(
+                    SocketConnectError.AUTHORIZATION_FAILED
+                )
 
     # Session scoped function to emit to the client
     def emit_fn(event, data):
