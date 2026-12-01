@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from socketio.exceptions import ConnectionRefusedError as SocketIOConnectionRefusedError
 
 import chainlit.socket as socket_module
 from chainlit.session import WebsocketSession
@@ -30,8 +31,12 @@ def test_load_chat_parameters_limits_count_and_value_length():
     [json.dumps(["value"]), json.dumps({"parameter": 1})],
 )
 def test_load_chat_parameters_rejects_invalid_values(parameters):
-    with pytest.raises(ConnectionRefusedError, match="Invalid chat parameters"):
+    with pytest.raises(
+        SocketIOConnectionRefusedError, match="Invalid chat parameters"
+    ) as exc_info:
         load_chat_parameters(parameters)
+
+    assert exc_info.value.error_args == {"message": "Invalid chat parameters"}
 
 
 def test_new_thread_stores_a_copy_of_its_start_parameters():
@@ -166,6 +171,36 @@ async def test_valid_client_message_is_processed(
         user_message_payload("12345"),
     )
     context.emitter.send_toast.assert_not_awaited()
+
+
+async def test_connect_preserves_deleted_thread_rejection_reason(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    data_layer = Mock()
+    data_layer.get_thread_author = AsyncMock(side_effect=RuntimeError("not found"))
+    user = SimpleNamespace(identifier="test-user")
+
+    monkeypatch.setattr(socket_module, "require_login", Mock(return_value=True))
+    monkeypatch.setattr(
+        socket_module,
+        "_authenticate_connection",
+        AsyncMock(return_value=(user, "token")),
+    )
+    monkeypatch.setattr(socket_module, "get_data_layer", Mock(return_value=data_layer))
+
+    with pytest.raises(SocketIOConnectionRefusedError) as exc_info:
+        await socket_module.connect(
+            "socket-id",
+            {},
+            {
+                "sessionId": "session-id",
+                "clientType": "webapp",
+                "threadId": "deleted-thread-id",
+                "token": "token",
+            },
+        )
+
+    assert exc_info.value.error_args == {"message": "thread not found"}
 
 
 async def test_oversized_edit_is_rejected_before_chat_context_access(
