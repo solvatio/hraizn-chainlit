@@ -56,7 +56,7 @@ import {
 import { OutputAudioChunk } from './types/audio';
 
 import { ChainlitContext } from './context';
-import { SocketConnectError } from './socketErrors';
+import { SocketConnectError, isThreadResumeConnectError } from './socketErrors';
 import type { IToken } from './useChatData';
 
 const useChatSession = () => {
@@ -217,6 +217,14 @@ const useChatSession = () => {
       });
 
       socket.on('connect_error', (err) => {
+        // A rejected resume is stale conversation state, not a server outage.
+        // Report it through the dedicated resume channel so the consuming UI
+        // can reset the session and start a fresh conversation.
+        if (idToResume && isThreadResumeConnectError(err)) {
+          setThreadResumeError(err.message);
+          return;
+        }
+
         setSession((s) => ({ ...s!, error: true }));
         // The access token expired while the page was open: sign in again.
         if (err?.message === SocketConnectError.AUTHENTICATION_FAILED) {

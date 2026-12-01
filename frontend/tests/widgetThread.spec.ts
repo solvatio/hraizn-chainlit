@@ -1,12 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getChatParametersFromSearch } from '../src/lib/chatParameters';
 import {
   WIDGET_THREAD_MAX_AGE_MS,
   clearStoredWidgetThread,
   isNewWidgetThreadRequested,
-  isResumeRejection,
   readStoredWidgetThread,
+  resetRejectedWidgetThread,
   storeWidgetThread
 } from '../src/lib/widgetThread';
 
@@ -59,17 +59,20 @@ describe('widget thread persistence', () => {
     expect(readStoredWidgetThread(BASE)).toBeUndefined();
   });
 
+  it('clears stale widget state and resets the rejected session', () => {
+    const resetSession = vi.fn();
+    storeWidgetThread(BASE, THREAD);
+
+    resetRejectedWidgetThread(BASE, resetSession);
+
+    expect(readStoredWidgetThread(BASE)).toBeUndefined();
+    expect(resetSession).toHaveBeenCalledOnce();
+  });
+
   it('recognises an explicit new conversation', () => {
     expect(isNewWidgetThreadRequested('?hraiznThread=new')).toBe(true);
     expect(isNewWidgetThreadRequested('?hraiznThread=other')).toBe(false);
     expect(isNewWidgetThreadRequested('')).toBe(false);
-  });
-
-  it('treats only backend resume rejections as reasons to forget the thread', () => {
-    expect(isResumeRejection(new Error('thread not found'))).toBe(true);
-    expect(isResumeRejection(new Error('authorization failed'))).toBe(true);
-    expect(isResumeRejection(new Error('xhr poll error'))).toBe(false);
-    expect(isResumeRejection('thread not found')).toBe(false);
   });
 
   it('keeps the widget control parameter out of the chat parameters', () => {
