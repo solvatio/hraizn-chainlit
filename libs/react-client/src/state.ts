@@ -36,6 +36,11 @@ export const resumeThreadErrorState = atom<string | undefined>({
   default: undefined
 });
 
+export const resumedThreadIdState = atom<string | undefined>({
+  key: 'ResumedThreadId',
+  default: undefined
+});
+
 export const chatProfileState = atom<string | undefined>({
   key: 'ChatProfile',
   default: undefined

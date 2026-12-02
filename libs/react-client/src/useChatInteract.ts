@@ -10,6 +10,7 @@ import {
   firstUserInteraction,
   loadingState,
   messagesState,
+  resumedThreadIdState,
   sessionIdState,
   sessionState,
   sideViewState,
@@ -40,6 +41,7 @@ const useChatInteract = () => {
   const setFirstUserInteraction = useSetRecoilState(firstUserInteraction);
   const setLoading = useSetRecoilState(loadingState);
   const setMessages = useSetRecoilState(messagesState);
+  const setResumedThreadId = useSetRecoilState(resumedThreadIdState);
   const setElements = useSetRecoilState(elementState);
   const setTasklists = useSetRecoilState(tasklistState);
   const setActions = useSetRecoilState(actionState);
@@ -56,6 +58,7 @@ const useChatInteract = () => {
     resetSessionId();
     setFirstUserInteraction(undefined);
     setMessages([]);
+    setResumedThreadId(undefined);
     setElements([]);
     setTasklists([]);
     setActions([]);

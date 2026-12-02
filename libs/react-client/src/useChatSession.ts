@@ -26,6 +26,7 @@ import {
   loadingState,
   mcpState,
   messagesState,
+  resumedThreadIdState,
   resumeThreadErrorState,
   sessionIdState,
   sessionState,
@@ -77,6 +78,7 @@ const useChatSession = () => {
   const wavStreamPlayer = useRecoilValue(wavStreamPlayerState);
   const wavRecorder = useRecoilValue(wavRecorderState);
   const setMessages = useSetRecoilState(messagesState);
+  const setResumedThreadId = useSetRecoilState(resumedThreadIdState);
   const setAskUser = useSetRecoilState(askUserState);
   const setCallFn = useSetRecoilState(callFnState);
   const setCommands = useSetRecoilState(commandsState);
@@ -334,6 +336,11 @@ const useChatSession = () => {
         }
         if (!isReadOnlyView && idToResume) {
           setCurrentThreadId(thread.id);
+        }
+        if (!isReadOnlyView) {
+          // The server event itself is the authoritative resume signal. Do not
+          // depend on the transient client-side resume request still being set.
+          setResumedThreadId(thread.id);
         }
         let messages: IStep[] = [];
         for (const step of thread.steps) {

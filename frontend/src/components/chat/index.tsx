@@ -7,6 +7,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import {
   sessionIdState,
+  resumedThreadIdState,
   threadHistoryState,
   useAuth,
   useChatData,
@@ -57,6 +58,7 @@ const Chat = () => {
   const setAttachments = useSetRecoilState(attachmentsState);
   const setThreads = useSetRecoilState(threadHistoryState);
   const sessionId = useRecoilValue(sessionIdState);
+  const resumedThreadId = useRecoilValue(resumedThreadIdState);
 
   const autoScrollRef = useRef(true);
   const { error, disabled, callFn } = useChatData();
@@ -272,6 +274,7 @@ const Chat = () => {
         <ScrollContainer
           autoScrollUserMessage={config?.features?.user_message_autoscroll}
           autoScrollRef={autoScrollRef}
+          scrollToBottomOnInitialMessages={resumedThreadId === threadId}
         >
           <div
             className="flex flex-col mx-auto w-full flex-grow p-4"

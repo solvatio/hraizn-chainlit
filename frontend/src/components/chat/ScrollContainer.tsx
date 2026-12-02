@@ -17,24 +17,33 @@ interface Props {
   autoScrollRef?: MutableRefObject<boolean>;
   children: React.ReactNode;
   className?: string;
+  scrollToBottomOnInitialMessages?: boolean;
 }
 
 export default function ScrollContainer({
   autoScrollRef,
   autoScrollUserMessage,
   children,
-  className
+  className,
+  scrollToBottomOnInitialMessages
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const spacerRef = useRef<HTMLDivElement>(null);
   const lastUserMessageRef = useRef<HTMLDivElement | null>(null);
+  const didScrollRestoredThreadRef = useRef(false);
   const { messages } = useChatMessages();
+  const restoredMessagesRef = useRef<typeof messages | undefined>(undefined);
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [isScrolling, setIsScrolling] = useState(false);
 
   // Calculate and update spacer height
   const updateSpacerHeight = useCallback(() => {
-    if (!ref.current) return;
+    if (
+      !ref.current ||
+      restoredMessagesRef.current === messages
+    ) {
+      return;
+    }
 
     if (autoScrollUserMessage && lastUserMessageRef.current) {
       const containerHeight = ref.current.clientHeight;
@@ -77,7 +86,43 @@ export default function ScrollContainer({
 
     if (messages.length === 0 && spacerRef.current) {
       spacerRef.current.style.height = `0px`;
+      didScrollRestoredThreadRef.current = false;
+      restoredMessagesRef.current = undefined;
       return;
+    }
+
+    if (
+      scrollToBottomOnInitialMessages &&
+      !didScrollRestoredThreadRef.current
+    ) {
+      didScrollRestoredThreadRef.current = true;
+      restoredMessagesRef.current = messages;
+
+      // The user-message autoscroll spacer must not add empty space below the
+      // restored conversation. A resumed thread should end at its last message.
+      if (spacerRef.current) {
+        spacerRef.current.style.height = '0px';
+      }
+      if (autoScrollRef) {
+        autoScrollRef.current = true;
+      }
+      setShowScrollButton(false);
+
+      // The resize effect below also runs on mount. Defer the final position
+      // until after all mount effects and the restored messages have laid out.
+      requestAnimationFrame(() => {
+        if (!ref.current) return;
+        if (spacerRef.current) {
+          spacerRef.current.style.height = '0px';
+          spacerRef.current.scrollIntoView({ block: 'end' });
+        }
+        ref.current.scrollTop = ref.current.scrollHeight;
+      });
+      return;
+    }
+
+    if (restoredMessagesRef.current !== messages) {
+      restoredMessagesRef.current = undefined;
     }
 
     // Get all message elements
@@ -93,7 +138,12 @@ export default function ScrollContainer({
       // Update spacer height when last user message is found
       updateSpacerHeight();
     }
-  }, [messages, updateSpacerHeight]);
+  }, [
+    autoScrollRef,
+    messages,
+    scrollToBottomOnInitialMessages,
+    updateSpacerHeight
+  ]);
 
   // Add window resize listener to update spacer height
   useEffect(() => {
